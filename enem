@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roleta do Desafio Acelerada</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    background: #fff2e6;
+    padding: 20px;
+    margin: 0;
+  }
+
+  h1 { color: #333; }
+
+  .modo-container { margin: 20px 0; }
+
+  select { padding: 10px; font-size: 16px; border-radius: 8px; }
+
+  .roleta-container {
+    position: relative;
+    width: 300px;
+    height: 300px;
+    margin: 20px auto;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 6px solid #333;
+    box-shadow: 0 0 20px rgba(0,0,0,0.2);
+  }
+
+  #roleta {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    position: relative;
+    transition: transform 1.5s cubic-bezier(0.33,1,0.68,1);
+  }
+
+  .setor {
+    position: absolute;
+    width: 50%;
+    height: 50%;
+    top: 50%;
+    left: 50%;
+    transform-origin: 0% 0%;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    border: 1px solid #333;
+  }
+
+  .setor:nth-child(1) { background: #ff6666; }
+  .setor:nth-child(2) { background: #66ff66; }
+  .setor:nth-child(3) { background: #66ccff; }
+  .setor:nth-child(4) { background: #ffcc66; }
+  .setor:nth-child(5) { background: #ff66ff; }
+  .setor:nth-child(6) { background: #66ffff; }
+
+  .seta {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 15px solid transparent;
+    border-right: 15px solid transparent;
+    border-bottom: 30px solid #333;
+    z-index: 10;
+  }
+
+  button {
+    padding: 15px 30px;
+    font-size: 18px;
+    cursor: pointer;
+    margin-top: 20px;
+    border: none;
+    background: #333;
+    color: #fff;
+    border-radius: 10px;
+    transition: background 0.3s;
+  }
+
+  button:hover { background: #555; }
+
+  #desafio {
+    margin-top: 30px;
+    font-size: 20px;
+    font-weight: bold;
+    color: #222;
+    min-height: 50px;
+  }
+
+  @media (max-width: 500px) { .roleta-container { width: 250px; height: 250px; } }
+</style>
+</head>
+<body>
+
+<h1>Roleta do Desafio Acelerada</h1>
+
+<div class="modo-container">
+  <label for="modo">Escolha o modo:</label>
+  <select id="modo">
+    <option value="amigos">Amigos</option>
+    <option value="casal">Casal</option>
+    <option value="misto">Misto</option>
+  </select>
+</div>
+
+<div class="roleta-container">
+  <div class="seta"></div>
+  <div id="roleta">
+    <div class="setor" style="transform: rotate(0deg)"></div>
+    <div class="setor" style="transform: rotate(60deg)"></div>
+    <div class="setor" style="transform: rotate(120deg)"></div>
+    <div class="setor" style="transform: rotate(180deg)"></div>
+    <div class="setor" style="transform: rotate(240deg)"></div>
+    <div class="setor" style="transform: rotate(300deg)"></div>
+  </div>
+</div>
+
+<button onclick="girarRoleta()">Girar Roleta</button>
+<div id="desafio"></div>
+
+<script>
+const desafios = {
+  amigos: [
+    "Dance por 30 segundos",
+    "Conte uma piada engraçada",
+    "Imite um amigo",
+    "Faça careta por 10 segundos",
+    "Cante refrão de uma música",
+    "Fale um segredo engraçado"
+  ],
+  casal: [
+    "Diga algo romântico para seu parceiro(a)",
+    "Mande uma mensagem fofa no celular",
+    "Faça um elogio inesperado",
+    "Dê um abraço apertado",
+    "Imite o jeito do seu parceiro(a)",
+    "Cante uma música romântica"
+  ],
+  misto: [
+    "Dance de forma engraçada",
+    "Diga algo ousado mas divertido",
+    "Imite alguém do grupo",
+    "Fale uma verdade divertida",
+    "Faça 5 polichinelos",
+    "Conte algo curioso sobre você"
+  ]
+};
+
+let girando = false;
+let velocidade = 1.5; // tempo inicial em segundos
+const aceleracao = 0.2; // diminuição do tempo a cada clique
+
+function girarRoleta() {
+  if (girando) return;
+  girando = true;
+
+  const roleta = document.getElementById('roleta');
+  const modo = document.getElementById('modo').value;
+  const listaDesafios = desafios[modo];
+  const sorteio = Math.floor(Math.random() * listaDesafios.length);
+  const grausPorSetor = 360 / listaDesafios.length;
+
+  const voltas = 8; // mais voltas para efeito rápido
+  const grausAleatorio = sorteio * grausPorSetor + 360 * voltas + Math.floor(Math.random() * grausPorSetor);
+
+  roleta.style.transition = `transform ${velocidade}s cubic-bezier(0.33,1,0.68,1)`;
+  roleta.style.transform = `rotate(${grausAleatorio}deg)`;
+
+  setTimeout(() => {
+    document.getElementById('desafio').innerText = `🎯 ${listaDesafios[sorteio]}!`;
+    girando = false;
+
+    // A cada clique, a roleta gira mais rápido (reduzindo tempo)
+    velocidade = Math.max(0.5, velocidade - aceleracao); 
+  }, velocidade * 1000);
+}
+</script>
+
+</body>
+</html>
