@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>FPS Mobile – Mundo Aberto</title>
+<style>
+body{margin:0;overflow:hidden;touch-action:none;background:black}
+#hud{position:absolute;top:10px;left:10px;color:white;font-family:Arial;background:rgba(0,0,0,.5);padding:8px;border-radius:6px}
+#msg{position:absolute;bottom:160px;left:50%;transform:translateX(-50%);color:white;font-family:Arial}
+#shootBtn{position:absolute;bottom:30px;right:30px;width:90px;height:90px;border-radius:50%;background:red;color:white;border:none}
+#joystick{position:absolute;bottom:30px;left:30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.15)}
+#stick{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.8)}
+</style>
+</head>
+<body>
+
+<div id="hud"></div>
+<div id="msg"></div>
+<div id="joystick"><div id="stick"></div></div>
+<button id="shootBtn">ATIRAR</button>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152/build/three.min.js"></script>
+<script>
+// ===== SETUP =====
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,5000);
+camera.position.set(0,2,10);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// ===== LUZ DIA/NOITE =====
+const sun=new THREE.DirectionalLight(0xffffff,1);
+sun.position.set(500,800,500);
+scene.add(sun);
+const ambient=new THREE.AmbientLight(0x888888);
+scene.add(ambient);
+let time=0;
+
+// ===== MAPA =====
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(2000,2000),
+ new THREE.MeshStandardMaterial({color:0x3a7d3a})
+);
+ground.rotation.x=-Math.PI/2;
+scene.add(ground);
+
+// ===== FLORESTA =====
+for(let i=0;i<300;i++){
+ const tree=new THREE.Mesh(
+  new THREE.ConeGeometry(2,8),
+  new THREE.MeshStandardMaterial({color:0x0b4f0b})
+ );
+ tree.position.set(Math.random()*1800-900,4,Math.random()*1800-900);
+ scene.add(tree);
+}
+
+// ===== CASAS =====
+let houses=[];
+for(let i=0;i<30;i++){
+ const h=new THREE.Mesh(
+  new THREE.BoxGeometry(6,4,6),
+  new THREE.MeshStandardMaterial({color:0xc2b280})
+ );
+ h.position.set(Math.random()*400-200,2,Math.random()*400-200);
+ scene.add(h);
+ houses.push(h);
+}
+
+// ===== CARROS =====
+let cars=[];
+for(let i=0;i<8;i++){
+ const car=new THREE.Mesh(
+  new THREE.BoxGeometry(3,1.2,5),
+  new THREE.MeshStandardMaterial({color:0x0000ff})
+ );
+ car.position.set(0,.6,i*80-300);
+ scene.add(car);
+ cars.push(car);
+}
+
+// ===== NPCs =====
+let npcs=[];
+function createNPC(x,z,hostil=false){
+ const npc=new THREE.Mesh(
+  new THREE.CylinderGeometry(.4,.4,1.8),
+  new THREE.MeshStandardMaterial({color:hostil?0xff0000:0x00ffcc})
+ );
+ npc.position.set(x,.9,z);
+ npc.hostil=hostil;
+ npc.life=3;
+ scene.add(npc);
+ npcs.push(npc);
+}
+for(let i=0;i<12;i++)createNPC(Math.random()*300-150,Math.random()*300-150,false);
+for(let i=0;i<10;i++)createNPC(Math.random()*400-200,Math.random()*400-200,true);
+
+// ===== MULTIPLAYER SIMULADO =====
+let players=[];
+for(let i=0;i<4;i++){
+ const p=new THREE.Mesh(
+  new THREE.CapsuleGeometry(.4,1.6),
+  new THREE.MeshStandardMaterial({color:0xffff00})
+ );
+ p.position.set(Math.random()*40-20,.8,Math.random()*40-20);
+ p.dir=Math.random()*Math.PI*2;
+ scene.add(p);
+ players.push(p);
+}
+
+// ===== MISSÕES =====
+const missions=[
+ "Chegue à cidade",
+ "Converse com um morador",
+ "Derrote inimigos",
+ "Sobreviva à noite",
+ "Proteja a cidade"
+];
+let missionIndex=0;
+let enemiesKilled=0;
+const hud=document.getElementById("hud");
+
+// ===== JOYSTICK =====
+const joystick=document.getElementById("joystick"),stick=document.getElementById("stick");
+let joy={x:0,y:0};
+joystick.addEventListener("touchmove",e=>{
+ const r=joystick.getBoundingClientRect(),t=e.touches[0];
+ let x=t.clientX-r.left-60,y=t.clientY-r.top-60;
+ const d=Math.min(40,Math.hypot(x,y)),a=Math.atan2(y,x);
+ joy.x=Math.cos(a)*(d/40);joy.y=Math.sin(a)*(d/40);
+ stick.style.left=40+joy.x*40+"px";
+ stick.style.top=40+joy.y*40+"px";
+});
+joystick.addEventListener("touchend",()=>{
+ joy.x=joy.y=0;
+ stick.style.left="40px";stick.style.top="40px";
+});
+
+// ===== GIRAR CÂMERA =====
+let yaw=0,lastX=0,look=false;
+document.addEventListener("touchstart",e=>{
+ if(e.touches[0].clientX>innerWidth/2){
+  look=true;lastX=e.touches[0].clientX;
+ }
+});
+document.addEventListener("touchmove",e=>{
+ if(!look)return;
+ yaw-=(e.touches[0].clientX-lastX)*.005;
+ camera.rotation.y=yaw;
+ lastX=e.touches[0].clientX;
+});
+document.addEventListener("touchend",()=>look=false);
+
+// ===== ATIRAR =====
+document.getElementById("shootBtn").onclick=()=>{
+ npcs.forEach(n=>{
+  if(camera.position.distanceTo(n.position)<25){
+   n.life--;
+   if(n.life<=0){
+    scene.remove(n);
+    enemiesKilled++;
+   }
+  }
+ });
+};
+
+// ===== LOOP =====
+const msg=document.getElementById("msg");
+function animate(){
+ requestAnimationFrame(animate);
+
+ // Jogador
+ const dir=new THREE.Vector3();
+ camera.getWorldDirection(dir);
+ dir.y=0;dir.normalize();
+ const side=new THREE.Vector3().crossVectors(dir,camera.up);
+ camera.position.add(dir.multiplyScalar(joy.y*.35));
+ camera.position.add(side.multiplyScalar(joy.x*.35));
+
+ // NPCs
+ msg.innerText="";
+ npcs.forEach(n=>{
+  const d=camera.position.distanceTo(n.position);
+  if(n.hostil && d<30){
+   n.lookAt(camera.position);
+   n.position.add(n.getWorldDirection(new THREE.Vector3()).multiplyScalar(.05));
+   msg.innerText="⚠️ Inimigo atacando!";
+  }
+  if(!n.hostil && d<10){
+   msg.innerText="💬 Bem-vindo à cidade!";
+  }
+ });
+
+ // Players simulados
+ players.forEach(p=>{
+  p.position.x+=Math.cos(p.dir)*0.05;
+  p.position.z+=Math.sin(p.dir)*0.05;
+  if(Math.random()<0.01)p.dir=Math.random()*Math.PI*2;
+ });
+
+ // Carros
+ cars.forEach(c=>{
+  c.position.z+=0.8;
+  if(c.position.z>500)c.position.z=-500;
+ });
+
+ // Entrar casa
+ houses.forEach(h=>{
+  if(camera.position.distanceTo(h.position)<3){
+   camera.position.set(h.position.x,2,h.position.z+2);
+  }
+ });
+
+ // Missões
+ if(missionIndex===0 && camera.position.length()>15)missionIndex++;
+ if(missionIndex===1){
+  npcs.forEach(n=>{
+   if(!n.hostil && camera.position.distanceTo(n.position)<5){
+    missionIndex++;
+   }
+  });
+ }
+ if(missionIndex===2 && enemiesKilled>=3)missionIndex++;
+ if(missionIndex===3 && sun.intensity<0.2)missionIndex++;
+ if(missionIndex>=missions.length){
+  hud.innerText="🏆 HISTÓRIA COMPLETA!";
+ }else{
+  hud.innerText="🎯 Missão: "+missions[missionIndex];
+ }
+
+ // Dia/noite
+ time+=0.001;
+ sun.intensity=Math.max(0,Math.sin(time));
+ ambient.intensity=0.3+sun.intensity*0.6;
+ scene.background=new THREE.Color(sun.intensity>0?0x87ceeb:0x000020);
+
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
